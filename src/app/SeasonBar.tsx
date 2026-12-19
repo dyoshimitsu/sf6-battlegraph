@@ -10,41 +10,27 @@ function parseSelection(value: string): SeasonSelection {
   return { seasonId: value.replace(/^season:/, "") };
 }
 
-/** Chooses which season every panel shows, and lets administrators add or remove boundaries. */
+/** Chooses which season every panel shows. Adding and removing seasons lives in the admin menu. */
 export function SeasonBar({
   seasons,
   selection,
   onSelect,
-  canEdit,
-  busy,
-  onCreate,
-  onDelete,
   formatDate,
   locale,
 }: {
   seasons: Season[];
   selection: SeasonSelection;
   onSelect: (selection: SeasonSelection) => void;
-  canEdit: boolean;
-  busy: boolean;
-  onCreate: () => void;
-  onDelete: (season: Season) => void;
   formatDate: (epoch: number) => string;
   locale: "ja" | "en";
 }) {
   const ja = locale === "ja";
-  if (!seasons.length && !canEdit) return null;
+  if (!seasons.length) return null;
   const sorted = sortSeasons(seasons);
   const latest = sorted.at(-1);
   // "current" and the latest season's own id show the same period; select the id form.
   const value =
     selection === "current" && latest ? `season:${latest.id}` : selectionValue(selection);
-  const selectedSeason =
-    typeof selection === "string"
-      ? selection === "current"
-        ? latest
-        : undefined
-      : sorted.find((season) => season.id === selection.seasonId);
   return (
     <div className="season-bar">
       {sorted.length > 0 && (
@@ -76,23 +62,6 @@ export function SeasonBar({
         <button type="button" className="season-all" onClick={() => onSelect("current")}>
           {ja ? "最新シーズンに戻す" : "Back to latest season"}
         </button>
-      )}
-      {canEdit && (
-        <span className="season-admin">
-          <button type="button" disabled={busy} onClick={onCreate}>
-            {ja ? "ここから新シーズン" : "Start a new season"}
-          </button>
-          {selectedSeason && (
-            <button
-              type="button"
-              className="season-delete"
-              disabled={busy}
-              onClick={() => onDelete(selectedSeason)}
-            >
-              {ja ? `「${selectedSeason.name}」の区切りを削除` : `Remove "${selectedSeason.name}"`}
-            </button>
-          )}
-        </span>
       )}
     </div>
   );

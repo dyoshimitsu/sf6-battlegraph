@@ -179,6 +179,12 @@ export function App() {
     () => selectedPeriod(seasons, seasonSelection),
     [seasonSelection, seasons],
   );
+  const selectedSeason =
+    seasonSelection === "current"
+      ? seasons.at(-1)
+      : typeof seasonSelection === "object"
+        ? seasons.find((season) => season.id === seasonSelection.seasonId)
+        : undefined;
   // Every panel reads this; sync and backups keep using the complete history.
   const seasonMatches = useMemo(
     () => matchesInPeriod(imported?.preview.matches ?? [], seasonPeriod),
@@ -855,6 +861,15 @@ export function App() {
                     {t("seasonCreate")}
                   </button>
                 )}
+                {adminAuth.state.status === "admin" && imported && selectedSeason && (
+                  <button
+                    type="button"
+                    disabled={isSavingSeason}
+                    onClick={() => void deleteSeason(selectedSeason)}
+                  >
+                    {t("seasonDelete", { name: selectedSeason.name })}
+                  </button>
+                )}
                 {adminAuth.state.status === "admin" && (
                   <button
                     type="button"
@@ -991,10 +1006,6 @@ export function App() {
                 seasons={seasons}
                 selection={seasonSelection}
                 onSelect={setSeasonSelection}
-                canEdit={adminAuth.state.status === "admin" && firebaseRuntime.status === "ready"}
-                busy={isSavingSeason}
-                onCreate={() => void createSeason()}
-                onDelete={(season) => void deleteSeason(season)}
                 formatDate={formatDate}
                 locale={locale}
               />

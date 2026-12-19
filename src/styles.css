@@ -2180,25 +2180,9 @@ strong.ui-value {
   cursor: default;
   opacity: 0.5;
 }
-.season-admin {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-.season-bar button.season-delete {
-  color: var(--danger);
-}
-.season-bar button.season-delete:hover:not(:disabled) {
-  color: var(--danger);
-  border-color: var(--danger);
-}
 @media (max-width: 700px) {
   .season-select,
   .season-select select {
     width: 100%;
-  }
-  .season-admin {
-    margin-left: 0;
   }
 }
