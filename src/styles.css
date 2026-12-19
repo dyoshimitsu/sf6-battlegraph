@@ -2138,3 +2138,67 @@ strong.ui-value {
     column-gap: var(--space-2);
   }
 }
+.season-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.season-select-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--muted);
+  font: 400 var(--ui-text-xs) var(--ui-font-label);
+}
+.season-select select {
+  height: 40px;
+  min-width: 220px;
+  padding: 0 var(--space-2);
+  color: #e2e3e6;
+  background: #0c0e11;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color-scheme: dark;
+  font-size: var(--ui-text-sm);
+}
+.season-bar button {
+  height: 40px;
+  padding: 0 var(--space-3);
+  color: #c9cdd3;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font: 400 var(--ui-text-sm) var(--ui-font-label);
+}
+.season-bar button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.season-bar button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.season-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.season-bar button.season-delete {
+  color: var(--danger);
+}
+.season-bar button.season-delete:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+@media (max-width: 700px) {
+  .season-select,
+  .season-select select {
+    width: 100%;
+  }
+  .season-admin {
+    margin-left: 0;
+  }
+}

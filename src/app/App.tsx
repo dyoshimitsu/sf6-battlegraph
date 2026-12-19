@@ -25,6 +25,17 @@ import {
 import { completeOpponentRoster } from "../domain/statistics/completeOpponentRoster";
 import { dailyRatingChanges, streaks } from "../domain/statistics/matchPatterns";
 import { recentRankedMatchupPriorities } from "../domain/statistics/matchupPriorities";
+import {
+  addSeason,
+  isOpenEnded,
+  matchesInPeriod,
+  nextSeasonName,
+  parseTokyoDateTime,
+  removeSeason,
+  type Season,
+  type SeasonSelection,
+  selectedPeriod,
+} from "../domain/statistics/seasons";
 import { createSyncId } from "../domain/storage/createSyncId";
 import { executeSyncPlan, type SyncProgress } from "../domain/storage/executeSyncPlan";
 import { exportFirestoreArchive, type FirestoreArchive } from "../domain/storage/exportArchive";
@@ -42,6 +53,7 @@ import { createFirestoreMatchSidePort } from "../firebase/firestoreMatchSidePort
 import { createFirestoreReadPort } from "../firebase/firestoreReadPort";
 import { createFirestoreResetPort } from "../firebase/firestoreResetPort";
 import { createFirestoreRestorePort } from "../firebase/firestoreRestorePort";
+import { loadSeasons, saveSeasons } from "../firebase/firestoreSeasons";
 import { createFirestoreSyncPort } from "../firebase/firestoreSyncPort";
 import { useAdminAuth } from "../firebase/useAdminAuth";
 import { useI18n } from "../i18n/useI18n";
@@ -56,6 +68,7 @@ import { formatWinRate } from "./format";
 import { CharacterShareCard, RecordBreakdownCard } from "./OverviewCards";
 import { ProfileHabitsPanel } from "./ProfileHabitsPanel";
 import { RatingChart } from "./RatingChart";
+import { SeasonBar } from "./SeasonBar";
 
 const INITIAL_USER_CODE = deploymentConfig.playerUserCode;
 
@@ -130,6 +143,9 @@ export function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [seasonSelection, setSeasonSelection] = useState<SeasonSelection>("current");
+  const [isSavingSeason, setIsSavingSeason] = useState(false);
   const [restoreProgress, setRestoreProgress] = useState<string | null>(null);
   const [isCollecting, setIsCollecting] = useState(false);
   const [autoSyncPending, setAutoSyncPending] = useState(false);
@@ -148,11 +164,29 @@ export function App() {
   );
   const formatTimestamp = (timestamp?: number) =>
     timestamp === undefined ? "—" : dateTimeFormatter.format(new Date(timestamp * 1000));
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "ja" ? "ja-JP" : "en-US", {
+        dateStyle: "short",
+        timeZone: "Asia/Tokyo",
+      }),
+    [locale],
+  );
+  const formatDate = (epoch: number) => dateFormatter.format(new Date(epoch * 1000));
 
   const acts = useMemo(() => actPeriods(storedManifest?.currentAct), [storedManifest]);
+  const seasonPeriod = useMemo(
+    () => selectedPeriod(seasons, seasonSelection),
+    [seasonSelection, seasons],
+  );
+  // Every panel reads this; sync and backups keep using the complete history.
+  const seasonMatches = useMemo(
+    () => matchesInPeriod(imported?.preview.matches ?? [], seasonPeriod),
+    [imported, seasonPeriod],
+  );
   const filteredMatches = useMemo(
     () =>
-      filterMatches(imported?.preview.matches ?? [], {
+      filterMatches(seasonMatches, {
         acts,
         fromDate: fromDate || undefined,
         toDate: toDate || undefined,
@@ -161,38 +195,35 @@ export function App() {
         mode: mode ? (mode as BucklerBundlePreview["matches"][number]["mode"]) : undefined,
         subjectCharacterId: subjectCharacterId ? Number(subjectCharacterId) : undefined,
       }),
-    [acts, actId, battleVersion, fromDate, imported, mode, subjectCharacterId, toDate],
+    [acts, actId, battleVersion, fromDate, mode, seasonMatches, subjectCharacterId, toDate],
   );
   const statistics = useMemo(() => aggregateMatches(filteredMatches), [filteredMatches]);
-  const allStatistics = useMemo(
-    () => aggregateMatches(imported?.preview.matches ?? []),
-    [imported],
-  );
+  const allStatistics = useMemo(() => aggregateMatches(seasonMatches), [seasonMatches]);
   const availableModes = useMemo(
     () =>
-      [...new Set((imported?.preview.matches ?? []).map((match) => match.mode))].filter(
+      [...new Set(seasonMatches.map((match) => match.mode))].filter(
         (value) => value !== "all" && value !== "unknown",
       ),
-    [imported],
+    [seasonMatches],
   );
   const availableActs = useMemo(
     () =>
       availableActsForEpochs(
-        (imported?.preview.matches ?? []).map((match) => match.playedAtEpoch),
+        seasonMatches.map((match) => match.playedAtEpoch),
         acts,
       ),
-    [acts, imported],
+    [acts, seasonMatches],
   );
   const availableBattleVersions = useMemo(
     () =>
       [
         ...new Set(
-          (imported?.preview.matches ?? []).flatMap((match) =>
+          seasonMatches.flatMap((match) =>
             match.battleVersion === undefined ? [] : [match.battleVersion],
           ),
         ),
       ].sort((left, right) => right - left),
-    [imported],
+    [seasonMatches],
   );
   const opponentRecords = useMemo(
     () =>
@@ -232,6 +263,25 @@ export function App() {
               ? t("notAdmin")
               : t("firebaseError");
   const connectorReady = isConnectorCompatible(connectorVersion, __CONNECTOR_VERSION__);
+
+  useEffect(() => {
+    if (
+      firebaseRuntime.status !== "ready" ||
+      (deploymentConfig.visibility !== "public" && adminAuth.state.status !== "admin")
+    )
+      return;
+    let active = true;
+    void loadSeasons(firebaseRuntime.services.db, INITIAL_USER_CODE)
+      .then((loaded) => {
+        if (active) setSeasons(loaded);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : t("seasonLoadFailed"));
+      });
+    return () => {
+      active = false;
+    };
+  }, [adminAuth.state.status, t]);
 
   useEffect(() => {
     if (
@@ -554,6 +604,8 @@ export function App() {
       );
       setArchivedMatches([]);
       setStoredManifest(null);
+      setSeasons([]);
+      setSeasonSelection("current");
       setImported(null);
       setRestoreProgress(t("resetComplete", { count: plan.deletePaths.length }));
     } catch (cause) {
@@ -561,6 +613,67 @@ export function App() {
       setError(cause instanceof Error ? cause.message : t("resetFailed"));
     } finally {
       setIsResetting(false);
+    }
+  }
+
+  async function createSeason() {
+    if (firebaseRuntime.status !== "ready" || adminAuth.state.status !== "admin") return;
+    const name = window.prompt(
+      t("seasonNamePrompt"),
+      nextSeasonName(seasons, locale === "ja" ? "シーズン" : "Season "),
+    );
+    if (name === null) return;
+    const startText = window.prompt(t("seasonStartPrompt"), "");
+    if (startText === null) return;
+    const startsAtEpoch = startText.trim()
+      ? parseTokyoDateTime(startText)
+      : Math.floor(Date.now() / 1000);
+    setError(null);
+    if (!name.trim()) {
+      setError(t("seasonNameMissing"));
+      return;
+    }
+    if (startsAtEpoch === null) {
+      setError(t("seasonStartInvalid"));
+      return;
+    }
+    setIsSavingSeason(true);
+    try {
+      const season: Season = {
+        id: `${startsAtEpoch}-${Math.random().toString(36).slice(2, 8)}`,
+        name: name.trim(),
+        startsAtEpoch,
+        createdAt: new Date().toISOString(),
+      };
+      const next = addSeason(seasons, season);
+      await saveSeasons(firebaseRuntime.services.db, INITIAL_USER_CODE, next);
+      setSeasons(next);
+      setSeasonSelection({ seasonId: season.id });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("seasonSaveFailed"));
+    } finally {
+      setIsSavingSeason(false);
+    }
+  }
+
+  async function deleteSeason(season: Season) {
+    if (
+      firebaseRuntime.status !== "ready" ||
+      adminAuth.state.status !== "admin" ||
+      !window.confirm(t("seasonDeleteConfirm", { name: season.name }))
+    )
+      return;
+    setError(null);
+    setIsSavingSeason(true);
+    try {
+      const next = removeSeason(seasons, season.id);
+      await saveSeasons(firebaseRuntime.services.db, INITIAL_USER_CODE, next);
+      setSeasons(next);
+      setSeasonSelection("current");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("seasonSaveFailed"));
+    } finally {
+      setIsSavingSeason(false);
     }
   }
 
@@ -865,6 +978,17 @@ export function App() {
 
           {imported && (
             <section className="statistics-section">
+              <SeasonBar
+                seasons={seasons}
+                selection={seasonSelection}
+                onSelect={setSeasonSelection}
+                canEdit={adminAuth.state.status === "admin" && firebaseRuntime.status === "ready"}
+                busy={isSavingSeason}
+                onCreate={() => void createSeason()}
+                onDelete={(season) => void deleteSeason(season)}
+                formatDate={formatDate}
+                locale={locale}
+              />
               <article className="recent-card">
                 <div className="card-heading">
                   <div>
@@ -886,7 +1010,7 @@ export function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {imported.preview.matches.slice(0, 100).map((match) => (
+                      {seasonMatches.slice(0, 100).map((match) => (
                         <tr key={match.replayId}>
                           <td>
                             <span className="primary-detail">
@@ -987,11 +1111,19 @@ export function App() {
                     <h2>{t("recordTitle")}</h2>
                   </div>
                   <div className="analysis-scope">
-                    <strong>{t(hasActiveFilters ? "filteredScope" : "allTime")}</strong>
+                    <strong>
+                      {t(
+                        hasActiveFilters
+                          ? "filteredScope"
+                          : seasonPeriod.from !== undefined || seasonPeriod.to !== undefined
+                            ? "seasonScope"
+                            : "allTime",
+                      )}
+                    </strong>
                     <span>
                       {t("showingMatches", {
                         shown: filteredMatches.length,
-                        total: imported.preview.uniqueMatchCount,
+                        total: seasonMatches.length,
                       })}
                     </span>
                   </div>
@@ -1063,7 +1195,7 @@ export function App() {
                         .sort((a, b) => compareCharacterSlugs(a.characterSlug, b.characterSlug))
                         .filter((r) => r.characterId !== null)
                         .map((r) => {
-                          const sample = imported.preview.matches.find(
+                          const sample = seasonMatches.find(
                             (m) =>
                               (m.subject.playing_character_id ?? m.subject.character_id) ===
                               r.characterId,
@@ -1149,9 +1281,9 @@ export function App() {
                 <div className="analysis-trends">
                   <RatingChart
                     matches={filteredMatches}
-                    allMatches={imported.preview.matches}
+                    allMatches={seasonMatches}
                     currentRatings={storedManifest?.currentRatings ?? null}
-                    allowCurrent={!toDate && !actId && !battleVersion}
+                    allowCurrent={!toDate && !actId && !battleVersion && isOpenEnded(seasonPeriod)}
                     locale={locale}
                     labels={{
                       title: t("ratingChartTitle"),

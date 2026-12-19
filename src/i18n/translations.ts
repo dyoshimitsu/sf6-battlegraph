@@ -32,6 +32,16 @@ export const translations = {
     resetProgress: "保存データを削除中: {completed} / {total}",
     resetComplete: "保存データ{count}ドキュメントを削除しました",
     resetFailed: "保存データのリセットに失敗しました",
+    seasonScope: "選択シーズン",
+    seasonLoadFailed: "シーズンの読み込みに失敗しました",
+    seasonSaveFailed: "シーズンの保存に失敗しました",
+    seasonNamePrompt: "新しいシーズンの名前",
+    seasonStartPrompt:
+      "開始日時を日本時間で「2026-12-19 21:00」の形で入力してください。空欄なら今この時点から始めます。",
+    seasonNameMissing: "シーズン名が空のため、追加しませんでした",
+    seasonStartInvalid: "開始日時を読み取れなかったため、追加しませんでした",
+    seasonDeleteConfirm:
+      "「{name}」の区切りを削除しますか？試合は削除されず、この期間は直前のシーズンに含まれます。",
     syncTitle: "Firestoreへ永続化",
     syncDescription: "raw・試合・集計用データを安全に同期します",
     syncPreview:
@@ -189,6 +199,16 @@ export const translations = {
     resetProgress: "Deleting stored data: {completed} / {total}",
     resetComplete: "Deleted {count} stored documents",
     resetFailed: "Failed to reset the stored data",
+    seasonScope: "Selected season",
+    seasonLoadFailed: "Failed to load seasons",
+    seasonSaveFailed: "Failed to save seasons",
+    seasonNamePrompt: "Name of the new season",
+    seasonStartPrompt:
+      "Enter the start in Japan time as 2026-12-19 21:00. Leave it blank to start now.",
+    seasonNameMissing: "The season name was empty, so nothing was added",
+    seasonStartInvalid: "The start time could not be read, so nothing was added",
+    seasonDeleteConfirm:
+      'Remove the "{name}" boundary? No matches are deleted; its games join the previous season.',
     syncTitle: "Persist to Firestore",
     syncDescription: "Safely sync raw, match, and query data",
     syncPreview:

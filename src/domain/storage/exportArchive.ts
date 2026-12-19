@@ -27,6 +27,7 @@ export async function exportFirestoreArchive(
     port.getDocument("settings/deployment"),
     port.getDocument(base),
     port.getDocument(`${base}/manifests/matches`),
+    port.getDocument(`${base}/settings/seasons`),
   ]);
   const [matches, queryChunks, snapshots, syncs] = await Promise.all([
     port.listDocuments(`${base}/matches`),

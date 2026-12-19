@@ -21,6 +21,7 @@ players/{userCode}/snapshots/{syncId}/pages/{pageId}
 players/{userCode}/queryChunks/{generation_chunkId}
 players/{userCode}/manifests/matches
 players/{userCode}/syncs/{syncId}
+players/{userCode}/settings/seasons
 ```
 
 ## Player
@@ -227,6 +228,25 @@ chunk は月単位を基本とし、以下のいずれかに達する前に分�
 初期版のクライアントはmanifestに列挙されたactive generationのchunkを一括取得する。将来、期間を読み込み前に指定できるUIを追加する場合は、`from` / `to`を比較して必要なchunkだけ取得できる。
 
 `previousGeneration`は直前1世代のロールバック情報を保持する。`obsoleteChunkIds`には2世代以上前で削除対象となるchunkを記録し、削除完了後に空配列へ更新する。これにより整理処理が途中で失敗しても孤立chunkを追跡できる。
+
+## Seasons
+
+```json
+{
+  "seasons": [
+    {
+      "id": "1797670800-k3x9qa",
+      "name": "シーズン2",
+      "startsAtEpoch": 1797670800,
+      "createdAt": "2026-12-19T12:00:00.000Z"
+    }
+  ],
+  "schemaVersion": 1,
+  "updatedAt": "Timestamp"
+}
+```
+
+シーズンは保存済み履歴の区切りで、試合を削除せずに表示を分ける。各シーズンは`startsAtEpoch`以降、次のシーズンの開始より前の試合を含む。最初のシーズンより前の試合は「区切り前」として選べる。document全体はバックアップ・復元・保存データのリセットの対象に含める。未知のフィールドは読み込み時に保持し、保存時は`merge`で書く。
 
 ## Client-side aggregations
 
