@@ -282,6 +282,17 @@ footer {
   color: var(--accent);
   background: var(--accent-soft);
 }
+.admin-menu button.admin-menu-danger {
+  color: var(--danger);
+}
+.admin-menu button.admin-menu-danger:hover {
+  color: var(--danger);
+  background: rgba(255, 118, 95, 0.12);
+}
+.admin-menu button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
 .language-switch {
   display: flex;
   padding: var(--space-1);

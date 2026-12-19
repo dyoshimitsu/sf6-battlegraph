@@ -96,6 +96,8 @@ raw snapshot親documentも最初は`prepared`と`startedAt`を保存し、全pag
 
 バックアップ内の`settings/deployment.visibility`は復元しない。復元先アプリの`VITE_DEPLOYMENT_VISIBILITY`を正として設定documentを上書きし、public環境のバックアップをprivate環境へ戻した際に意図せず公開されることを防ぐ。
 
+保存データのリセットは、管理者がユーザーコードを入力して確定したときだけ実行する。削除対象はバックアップと同じ走査で列挙した`players/{userCode}`配下の全documentで、`settings/deployment`と`admins`は残す。manifestがあれば、まず検証済みバックアップをダウンロードしてから削除する。削除はmanifestを最初に消して読み込み側が途中の世代を参照しないようにし、残りを子から親の順に最大450件ずつのbatchで消し、player documentを最後に消す。途中で失敗した場合は再実行で残りを消す。その時点ではmanifestがなく完全なバックアップは作れないため、再実行ではバックアップを作らない。
+
 UIは日本語と英語に対応する。初回はブラウザ言語から選択し、利用者の選択を`localStorage`へ保存する。翻訳は軽量な型付き辞書で管理し、両言語のキーと埋め込み変数が一致することをテストする。デザインはチャコールを基調に、ライムを状態・主要操作のアクセントとして使う。
 
 ## Confirmed decisions

@@ -27,10 +27,11 @@ import { dailyRatingChanges, streaks } from "../domain/statistics/matchPatterns"
 import { recentRankedMatchupPriorities } from "../domain/statistics/matchupPriorities";
 import { createSyncId } from "../domain/storage/createSyncId";
 import { executeSyncPlan, type SyncProgress } from "../domain/storage/executeSyncPlan";
-import { exportFirestoreArchive } from "../domain/storage/exportArchive";
+import { exportFirestoreArchive, type FirestoreArchive } from "../domain/storage/exportArchive";
 import { hydrateMatchSides } from "../domain/storage/hydrateMatchSides";
 import { loadStoredMatches, type StoredManifest } from "../domain/storage/loadStoredMatches";
 import { mergeStoredMatches, summarizeStoredMerge } from "../domain/storage/mergeStoredMatches";
+import { buildResetPlan, executeResetPlan } from "../domain/storage/resetPlayerData";
 import { buildRestorePlan, executeRestorePlan } from "../domain/storage/restoreArchive";
 import { getSyncFreshness, readLastSyncedAtEpoch } from "../domain/storage/syncFreshness";
 import { buildSyncPlan } from "../domain/storage/syncPlan";
@@ -39,6 +40,7 @@ import { deploymentConfig, firebaseRuntime } from "../firebase/client";
 import { createFirestoreArchivePort } from "../firebase/firestoreArchivePort";
 import { createFirestoreMatchSidePort } from "../firebase/firestoreMatchSidePort";
 import { createFirestoreReadPort } from "../firebase/firestoreReadPort";
+import { createFirestoreResetPort } from "../firebase/firestoreResetPort";
 import { createFirestoreRestorePort } from "../firebase/firestoreRestorePort";
 import { createFirestoreSyncPort } from "../firebase/firestoreSyncPort";
 import { useAdminAuth } from "../firebase/useAdminAuth";
@@ -127,6 +129,7 @@ export function App() {
   const [storedManifest, setStoredManifest] = useState<StoredManifest | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [restoreProgress, setRestoreProgress] = useState<string | null>(null);
   const [isCollecting, setIsCollecting] = useState(false);
   const [autoSyncPending, setAutoSyncPending] = useState(false);
@@ -354,10 +357,10 @@ export function App() {
   }, [syncMessage, syncProgress?.phase]);
 
   useEffect(() => {
-    if (!restoreProgress || isRestoring) return;
+    if (!restoreProgress || isRestoring || isResetting) return;
     const timeout = window.setTimeout(() => setRestoreProgress(null), 6_000);
     return () => window.clearTimeout(timeout);
-  }, [isRestoring, restoreProgress]);
+  }, [isResetting, isRestoring, restoreProgress]);
 
   useEffect(() => {
     function closeAdminMenu(event: PointerEvent | KeyboardEvent) {
@@ -514,6 +517,53 @@ export function App() {
     }
   }
 
+  function downloadArchive(archive: FirestoreArchive) {
+    const blob = new Blob([JSON.stringify(archive)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `sf6-battlegraph-backup-${INITIAL_USER_CODE}-${archive.exportedAt.replace(/[:.]/g, "-")}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function resetData() {
+    if (firebaseRuntime.status !== "ready" || adminAuth.state.status !== "admin") return;
+    const answer = window.prompt(t("resetPrompt", { userCode: INITIAL_USER_CODE }));
+    if (answer === null) return;
+    setError(null);
+    setRestoreProgress(null);
+    if (answer.trim() !== String(INITIAL_USER_CODE)) {
+      setError(t("resetCodeMismatch"));
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const db = firebaseRuntime.services.db;
+      const archive = await exportFirestoreArchive(
+        createFirestoreArchivePort(db),
+        INITIAL_USER_CODE,
+      );
+      const plan = buildResetPlan(archive);
+      // A complete store is backed up before anything is deleted. Without a manifest an
+      // earlier reset was interrupted after its own backup, so only leftovers remain.
+      if (plan.hasManifest) downloadArchive(validateFirestoreArchive(archive));
+      setRestoreProgress(t("resetProgress", { completed: 0, total: plan.deletePaths.length }));
+      await executeResetPlan(createFirestoreResetPort(db), plan, (completed, total) =>
+        setRestoreProgress(t("resetProgress", { completed, total })),
+      );
+      setArchivedMatches([]);
+      setStoredManifest(null);
+      setImported(null);
+      setRestoreProgress(t("resetComplete", { count: plan.deletePaths.length }));
+    } catch (cause) {
+      setRestoreProgress(null);
+      setError(cause instanceof Error ? cause.message : t("resetFailed"));
+    } finally {
+      setIsResetting(false);
+    }
+  }
+
   async function exportBackup() {
     if (
       firebaseRuntime.status !== "ready" ||
@@ -530,13 +580,7 @@ export function App() {
           INITIAL_USER_CODE,
         ),
       );
-      const blob = new Blob([JSON.stringify(archive)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `sf6-battlegraph-backup-${INITIAL_USER_CODE}-${archive.exportedAt.replace(/[:.]/g, "-")}.json`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadArchive(archive);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("backupFailed"));
     } finally {
@@ -689,6 +733,16 @@ export function App() {
                     {isRestoring ? t("restoreRunning") : t("restoreBackup")}
                   </button>
                 )}
+                {adminAuth.state.status === "admin" && (
+                  <button
+                    type="button"
+                    className="admin-menu-danger"
+                    disabled={isResetting || isRestoring || isExporting || isSyncing}
+                    onClick={() => void resetData()}
+                  >
+                    {isResetting ? t("resetRunning") : t("resetData")}
+                  </button>
+                )}
                 <button type="button" onClick={() => void adminAuth.signOut()}>
                   {t("signOut")}
                 </button>
@@ -795,7 +849,10 @@ export function App() {
               </div>
             )}
             {restoreProgress && (
-              <div className={`message ${isRestoring ? "" : "success"}`} role="status">
+              <div
+                className={`message ${isRestoring || isResetting ? "" : "success"}`}
+                role="status"
+              >
                 {restoreProgress}
               </div>
             )}

@@ -24,6 +24,14 @@ export const translations = {
     restoreProgress: "バックアップを復元中: {completed} / {total}",
     restoreComplete: "バックアップから{count}ドキュメントを復元しました",
     restoreFailed: "バックアップの復元に失敗しました",
+    resetData: "保存データをリセット",
+    resetRunning: "リセット中…",
+    resetPrompt:
+      "ユーザーコード{userCode}の保存データ（試合・raw・集計用データ・同期記録）をFirestoreからすべて削除します。削除前に全データのバックアップを自動でダウンロードします。元に戻すには、そのバックアップを復元してください。\n\n続行するにはユーザーコードを入力してください。",
+    resetCodeMismatch: "ユーザーコードが一致しないため、リセットを中止しました",
+    resetProgress: "保存データを削除中: {completed} / {total}",
+    resetComplete: "保存データ{count}ドキュメントを削除しました",
+    resetFailed: "保存データのリセットに失敗しました",
     syncTitle: "Firestoreへ永続化",
     syncDescription: "raw・試合・集計用データを安全に同期します",
     syncPreview:
@@ -173,6 +181,14 @@ export const translations = {
     restoreProgress: "Restoring backup: {completed} / {total}",
     restoreComplete: "Restored {count} documents from the backup",
     restoreFailed: "Failed to restore the backup",
+    resetData: "Reset stored data",
+    resetRunning: "Resetting…",
+    resetPrompt:
+      "This deletes every stored document for user code {userCode} (matches, raw responses, query data and sync records) from Firestore. A full backup downloads first; restore it to undo.\n\nType the user code to continue.",
+    resetCodeMismatch: "The user code did not match, so nothing was reset",
+    resetProgress: "Deleting stored data: {completed} / {total}",
+    resetComplete: "Deleted {count} stored documents",
+    resetFailed: "Failed to reset the stored data",
     syncTitle: "Persist to Firestore",
     syncDescription: "Safely sync raw, match, and query data",
     syncPreview:

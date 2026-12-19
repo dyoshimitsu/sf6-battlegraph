@@ -62,6 +62,8 @@ npm run build
 
 「バックアップを復元」では検証済みJSONだけを同じユーザーコードへ復元します。既存documentを一括削除せず、同じパスをmerge更新します。データ層を最大450 writeずつ保存し、すべて成功した後にmanifestを最後に切り替えます。
 
+「保存データをリセット」は、対象ユーザーのplayer、完全match、raw snapshot/page/part、query chunk、manifest、sync記録をFirestoreからすべて削除します。ユーザーコードを入力して確定すると、まず全データのバックアップをダウンロードし、それから削除を始めます。元に戻すには、そのバックアップを「バックアップを復元」で読み込みます。`settings/deployment`と`admins`は削除しません。
+
 Firebaseを接続する場合は`.env.example`を`.env.local`へコピーし、Firebase Consoleで登録したWebアプリの設定と対象ユーザーコードを入力します。
 
 ```sh
