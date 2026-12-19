@@ -33,11 +33,12 @@ export const translations = {
     resetComplete: "保存データ{count}ドキュメントを削除しました",
     resetFailed: "保存データのリセットに失敗しました",
     seasonScope: "選択シーズン",
+    seasonCreate: "ここから新シーズン",
     seasonLoadFailed: "シーズンの読み込みに失敗しました",
     seasonSaveFailed: "シーズンの保存に失敗しました",
     seasonNamePrompt: "新しいシーズンの名前",
     seasonStartPrompt:
-      "開始日時を日本時間で「2026-12-19 21:00」の形で入力してください。空欄なら今この時点から始めます。",
+      "開始日時を日本時間で入力してください。直近の試合の日時（例：2026/12/19 8:04）をそのまま貼り付けられます。空欄なら今この時点から始めます。",
     seasonNameMissing: "シーズン名が空のため、追加しませんでした",
     seasonStartInvalid: "開始日時を読み取れなかったため、追加しませんでした",
     seasonDeleteConfirm:
@@ -200,11 +201,12 @@ export const translations = {
     resetComplete: "Deleted {count} stored documents",
     resetFailed: "Failed to reset the stored data",
     seasonScope: "Selected season",
+    seasonCreate: "Start a new season",
     seasonLoadFailed: "Failed to load seasons",
     seasonSaveFailed: "Failed to save seasons",
     seasonNamePrompt: "Name of the new season",
     seasonStartPrompt:
-      "Enter the start in Japan time as 2026-12-19 21:00. Leave it blank to start now.",
+      "Enter the start in Japan time, e.g. 2026/12/19 8:04 as shown for recent matches. Leave it blank to start now.",
     seasonNameMissing: "The season name was empty, so nothing was added",
     seasonStartInvalid: "The start time could not be read, so nothing was added",
     seasonDeleteConfirm:

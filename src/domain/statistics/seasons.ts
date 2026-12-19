@@ -108,11 +108,11 @@ export function nextSeasonName(seasons: Season[], prefix: string): string {
 }
 
 /**
- * Parses "YYYY-MM-DD HH:mm" (or "YYYY-MM-DDTHH:mm") as Japan time. Returns null when the
- * text is not a valid date and time.
+ * Parses a Japan-time date and time such as "2026/12/19 8:04" (the format shown in the
+ * recent-match list) or "2026-12-19 08:04". Returns null when the text is not valid.
  */
 export function parseTokyoDateTime(text: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})$/.exec(text.trim());
+  const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T]+(\d{1,2}):(\d{2})$/.exec(text.trim());
   if (!match) return null;
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
   const epoch = Date.UTC(year, month - 1, day, hour - 9, minute) / 1000;

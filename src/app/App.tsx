@@ -846,6 +846,15 @@ export function App() {
                     {isRestoring ? t("restoreRunning") : t("restoreBackup")}
                   </button>
                 )}
+                {adminAuth.state.status === "admin" && imported && (
+                  <button
+                    type="button"
+                    disabled={isSavingSeason}
+                    onClick={() => void createSeason()}
+                  >
+                    {t("seasonCreate")}
+                  </button>
+                )}
                 {adminAuth.state.status === "admin" && (
                   <button
                     type="button"
@@ -1336,7 +1345,8 @@ export function App() {
                     db={firebaseRuntime.services.db}
                     userCode={INITIAL_USER_CODE}
                     locale={locale}
-                    matches={imported.preview.matches}
+                    matches={seasonMatches}
+                    period={seasonPeriod}
                     leadersSyncId={storedManifest?.rankingLeaders?.syncId}
                   />
                 )}

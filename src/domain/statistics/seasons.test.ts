@@ -64,7 +64,10 @@ describe("seasons", () => {
   it("parses Japan time input", () => {
     expect(parseTokyoDateTime("2026-12-19 09:00")).toBe(Date.UTC(2026, 11, 19, 0, 0) / 1000);
     expect(parseTokyoDateTime("2026-12-19T0:30")).toBe(Date.UTC(2026, 11, 18, 15, 30) / 1000);
+    expect(parseTokyoDateTime("2026/12/19 8:04")).toBe(Date.UTC(2026, 11, 18, 23, 4) / 1000);
+    expect(parseTokyoDateTime(" 2026/1/5 23:59 ")).toBe(Date.UTC(2026, 0, 5, 14, 59) / 1000);
     expect(parseTokyoDateTime("2026-02-30 10:00")).toBeNull();
+    expect(parseTokyoDateTime("2026/12/19 24:00")).toBeNull();
     expect(parseTokyoDateTime("yesterday")).toBeNull();
   });
 });

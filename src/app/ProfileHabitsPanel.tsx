@@ -7,6 +7,7 @@ import {
   bestProfileHabits,
   type ProfileHabits,
 } from "../domain/statistics/profileHabits";
+import type { MatchPeriod } from "../domain/statistics/seasons";
 import { loadProfileHabits, type ProfileHabitsHistory } from "../firebase/loadProfileHabits";
 import { CATEGORICAL_COLORS, DonutChart } from "./DonutChart";
 import { formatWinRate } from "./format";
@@ -17,8 +18,11 @@ export function ProfileHabitsPanel({
   userCode,
   locale,
   matches,
+  period,
   leadersSyncId,
 }: {
+  /** Season shown; captures outside it are left out. */
+  period: MatchPeriod;
   leadersSyncId?: string;
   db: Firestore;
   userCode: number;
@@ -26,7 +30,20 @@ export function ProfileHabitsPanel({
   matches: NormalizedMatch[];
 }) {
   const [history, setHistory] = useState<ProfileHabitsHistory | null>(null);
-  const snapshots = history?.snapshots ?? null;
+  const seasonal = period.from !== undefined || period.to !== undefined;
+  const snapshots = useMemo(
+    () =>
+      history?.snapshots.filter((snapshot) => {
+        const at = Date.parse(snapshot.fetchedAt) / 1000;
+        return (
+          (period.from === undefined || at >= period.from) &&
+          (period.to === undefined || at < period.to)
+        );
+      }) ?? null,
+    [history, period.from, period.to],
+  );
+  // The manifest's leaders belong to the latest sync; a past season uses its own last sync.
+  const effectiveLeadersSyncId = period.to === undefined ? leadersSyncId : undefined;
   const leaders = history?.leaders ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +124,7 @@ export function ProfileHabitsPanel({
     let active = true;
     setLoading(true);
     setError(null);
-    void loadProfileHabits(db, userCode, leadersSyncId)
+    void loadProfileHabits(db, userCode, effectiveLeadersSyncId, period.to)
       .then((value) => {
         if (active) setHistory(value);
       })
@@ -120,12 +137,18 @@ export function ProfileHabitsPanel({
     return () => {
       active = false;
     };
-  }, [db, userCode, leadersSyncId]);
+  }, [db, userCode, effectiveLeadersSyncId, period.to]);
   return (
     <section className="insights-card habits-card ui-card">
       <h3 className="ui-title">{ja ? "プレイ傾向の変化" : "Playstyle changes"}</h3>
       <span className="insights-caption">
-        {ja ? "直近100戦平均 · フィルター対象外" : "Last 100 games · unfiltered"}
+        {seasonal
+          ? ja
+            ? "直近100戦平均 · 選択シーズン中に取得した記録 · 開始直後は前シーズンの試合を含む"
+            : "Last 100 games · captured during the season · early captures include earlier games"
+          : ja
+            ? "直近100戦平均 · フィルター対象外"
+            : "Last 100 games · unfiltered"}
       </span>
       {loading && <p role="status">{ja ? "読み込み中…" : "Loading…"}</p>}
       {error && (
@@ -237,7 +260,15 @@ export function ProfileHabitsPanel({
             </p>
           </>
         ) : (
-          <p>{ja ? "対象のプロフィール記録がありません。" : "No profile snapshots found."}</p>
+          <p>
+            {seasonal
+              ? ja
+                ? "このシーズン中に取得したプロフィール記録はまだありません。次の同期で取得します。"
+                : "No profile captured during this season yet. The next sync captures one."
+              : ja
+                ? "対象のプロフィール記録がありません。"
+                : "No profile snapshots found."}
+          </p>
         ))}
     </section>
   );
