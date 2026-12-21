@@ -20,8 +20,8 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-sf6-battlegraph \"npm run test:rules:unit\""
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
-    "firebase": "^13.1.0",
+    "@noble/hashes": "^2.5.0",
+    "firebase": "^13.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
